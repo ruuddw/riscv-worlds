@@ -644,7 +644,7 @@ Upper 32 bits of `vstimecmp`, RV32 only.
 |`???`
 |HRW
 |`vslwid`
-|Virtual supervisor WID value for lower privilege modes Register.
+|Virtual supervisor WID value for lower privilege VU-mode Register.
 
 
 |===

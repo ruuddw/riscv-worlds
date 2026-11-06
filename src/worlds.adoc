@@ -144,7 +144,7 @@ VS-mode, represented as a bit vector. `NWorlds` LSBs are used, others are zero.
 the `slwid` register. WID value used in VU-mode. `Ceil(Log~2~NWorlds)`
 LSBs are used, others are zero. In HS-mode the `vslwid` register can
 be programmed to set the effective WID of VU mode. In VS-mode accesses to
-`slwid` target the `vslwid` contents.
+`slwid` target the `vslwid` contents and `vslwid` is not accessible. 
 |===
 
 All RISC-V Worlds extensions support a maximum of `XLEN` worlds.
@@ -373,18 +373,14 @@ read-write `hlwid` CSR, which sets the WID used for VS-mode and, if not further 
 for VU-mode. The `hlwid` field is WARL, whose Ceil(Log~2~NWorlds) least-significant bits set
 the WID to be used by lower-privilege modes.
 
-If a WID is written to `hlwid` that is not delegated by the `mwiddeleg` list, then
-the first attempt to fetch an instruction by VS-mode (or VU-mode if VS delegation
-is disabled) will take a precise exception indicating the software-check cause.
-Any attempt to perform a hypervisor load or store instruction, or M-mode access with MPRV
-and MPV set, will be subject to the same `mwiddeleg` authorization check. This means
-that it may also take a precise exception (indicating the software-check cause).
-The software-check exception caused by Shlwid has higher priority than any access-fault
-exception (See <<exception-priority>> of Privileged Specification) and leads to a trap
-being raised to M-mode with trap value "illegal world fault (code=4)".
+If a WID is written to `hlwid` that is not delegated to HS-mode, then
+the first attempt to fetch an instruction by effective VS-mode (or effective VU-mode if VS delegation
+is disabled) will take a precise exception indicating the software-check cause. The software-check
+exception caused by Shlwid has higher priority than any access-fault exception
+(See <<exception-priority>> of Privileged Specification) and leads to a trap being raised to M-mode
+with trap value "illegal world fault (code=4)".
 
-NOTE: the trap may be delegated with the standard exception delegation mechanism, such that
-it could be handled at (H)S-mode directly.
+
 
 .Shwiddeleg/Shlwid extensions: Support for HS-mode to control the lower privilege mode's world.
 image::drawio/Shwiddeleg_Shlwid.svg[Shwiddeleg_Shlwid,align="center"]
@@ -427,19 +423,14 @@ is a WARL register where each bit that can be set indicates a WID that
 is delegated to VS-mode and may be assigned to VU-mode. The set of worlds that
 can be delegated to VS-mode on a hart is platform-specific.
 
-`hwiddeleg` is always a subset of `mwiddeleg`. Attempts to authorize a WID in
-`hwiddeleg` that is not authorized in `mwiddeleg` will fail - the
-WARL behavior will mask off any such bits. Similarly, if `mwiddeleg` is updated
-(either explicitly or implicitly), any WIDs that are de-authorized (set to zero)
-will be implicitly de-authorized in `hwiddeleg` also.
+`hwiddeleg` can only delegate WID values that are delegated to HS-mode. Attempts to authorize
+a WID in `hwiddeleg` that is not delegated to HS-mode will fail - the WARL behavior will mask
+off any such bits.
 
 If a WID is written to `vslwid` that is not delegated by the `hwiddeleg` list, then the
-the first attempt to fetch an instruction by VU-mode will take a precise exception indicating
-the software-check cause. Any attempt to perform with VU-mode privileges a hypervisor load or
-store instruction or M-mode access with MPRV and MPV set, will be subject to the same `hwiddeleg`
-authorization check. This means that it may also take a precise exception, indicating the
-software-check cause and "illegal world fault (code=4)" trap value.
-The software-check exception has higher priority than any access-fault exception
+the first attempt to fetch an instruction by effective VU-mode privilege will take a
+precise exception indicating the software-check cause and "illegal world fault (code=4)"
+trap value. The software-check exception has higher priority than any access-fault exception
 (See <<exception-priority>> of Privileged Specification).
 
 If `mwiddeleg` is zero the Shlwid and Shwiddeleg (and Sswid) extensions are disabled,
@@ -449,6 +440,10 @@ the `vslwid` CSR is disabled and any accesses to the `vslwid` CSR raise an illeg
 instruction exception. If `mwiddeleg` and `hwiddeleg` are non-zero, the Shlwid and
 Shwiddeleg (and Sswid) are enabled.
 
+The `hwiddeleg` and `vslwid` values are unspecified after enabling or re-enabling.
+It is recommended to explicitly set the values of `hwiddeleg` and `vslwid` directly
+after enabling or re-enabling them.
+
 The standard HS-qualified rule for nested virtualization applies. When enabled
 (`mwiddeleg` is non-zero), VS-mode access to `slwid`, `hlwid`, and `hwiddeleg` raise
 a virtual instruction exception instead of an illegal instruction exception.
@@ -457,10 +452,6 @@ NOTE: As HS-mode knows whether VS mode is executing nested-HS-mode or nested-VS-
 when handling the virtual instruction exception, the correct emulation for `slwid` or
 `vslwid` can be performed.
 
-On reset, `hwiddeleg` is zero and hence `vslwid` is disabled.
-
-NOTE: Like for `slwid` the value of `vslwid` after enabling or re-enabling Sswid is not defined.
-It is recommended to explicitly set the value directly after (re-)enabling.
 
 === Response to permission violations
 

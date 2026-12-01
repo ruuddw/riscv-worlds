@@ -452,6 +452,66 @@ NOTE: As HS-mode knows whether VS mode is executing nested-HS-mode or nested-VS-
 when handling the virtual instruction exception, the correct emulation for `slwid` or
 `vslwid` can be performed.
 
+[[smwidscale]]
+=== Smwidscale extension
+
+The *Smwidscale* extension allows an implementation to support more than
+`XLEN` worlds. `NWorlds` may then be as large as 128. The extension
+depends on *Smcsrind*, and on *Sscsrind* when S-mode is implemented.
+
+Reads and writes of an existing Worlds CSR behave as previously defined
+for the bits that CSR holds. A WID CSR (`mwid`, `mlwid`, `hlwid`, `slwid`, `vslwid`)
+occupies the least-significant `Ceil(Log~2~NWorlds)` bits of its CSR.
+The WID list and delegation CSRS (`mlwidlist`, `mwiddeleg`, `hwiddeleg`) contain
+the masks for WID 0 up to XLEN-1. In addtion, new indirect CSRs are defined that
+represent the full WID bitmask the hart implements and that bitmask may be wider
+than `XLEN`.
+
+Each bitmask has an bit-width of `NWorlds`. Bits at and above `NWorlds` read as zero,
+and writes to those bits are ignored.
+
+Each bitmask has a base `miselect` or `siselect` index and a slice width
+`S`. Index `base+k` addresses WIDs `k*S` through `(k+1)*S-1`. `S` is a
+property of the bitmask: `MXLEN` when the bitmask is accessed through
+`miselect`, and `HSXLEN` when it is accessed through `siselect`.
+Slice 0 and the direct CSR are the same bits. A read or write of either updates
+those bits, and neither updates any other slice.
+
+Index `base+k` is implemented if and only if `k*S` < `NWorlds`. An index
+in the reserved range with `k*S` {ge} `NWorlds` is not implemented, and the
+implementation stores only the implemented slices. `miselect` and
+`siselect` are WARL, as defined by *Smcsrind*. Software may discover `NWorlds`
+by reading `*ireg2` at `base`. Writes to `*ireg2` are ignored.
+
+The indirect aliases use the same WARL rules of the direct CSR:
+
+* `mlwidlist` cannot set a bit that is clear in the platform `pmlwidlist`
+  mask. While `mwid` is locked, writes to every slice of `mlwidlist` are
+  ignored. On reset, each slice shows the corresponding bits of
+  `pmlwidlist`.
+* `mwiddeleg` remains a subset of `mlwidlist`, when *Smlwidlist* is
+  implemented, and of `pmlwidlist`, when the platform provides that mask.
+* `hwiddeleg` can delegate only WIDs that are delegated to HS-mode.
+
+Authorization checks defined for a WID-value CSR consult the full
+bitmask. The software-check exception already defined for
+that CSR applies, with trap value "illegal world fault (code=4)".
+
+The implementation defined platform masks `pmwidlist` and `pmlwidlist` are not
+constrained by CSR widths and should continue represent the full `NWorlds` WID mask.
+
+[cols="2,2,3,2,3,5",options="header"]
+.Indirect CSRs for WID delegation masks
+|===
+|Bitmask |Access |Indirect registers |Base index |Reserved indices |Slice width and width read
+|`mlwidlist` |M  |`miselect`, `mireg*` |`0x800?` |`0x800?` to `0xFFF` |`S` is `MXLEN`. `mireg2` at `0x800` returns `NWorlds`. `mireg` at `0x800` aliases `mlwidlist` CSR.
+|`mwiddeleg` |M  |`miselect`, `mireg*` |`0x1000?` |`0x1000?` to `0x17FF` |`S` is `MXLEN`. `mireg2` at `0x1000` returns `NWorlds`. `mireg` at `0x1000` aliases `mwiddeleg` CSR.
+|`hwiddeleg` |HS |`siselect`, `sireg*` |`0x800?` |`0x800?` to `0xFFF` |`S` is `HSXLEN`. `sireg2` at `0x800` returns `NWorlds`. `sireg` at `0x800` aliases `hwiddeleg` CSR.
+|===
+
+NOTE: there is no separate `hsiselect`/`hsireg`, addresses should be allocated to match the convention
+of HS and S split for the siselect range.
+
 
 === Response to permission violations
 

@@ -144,7 +144,7 @@ VS-mode, represented as a bit vector. `NWorlds` LSBs are used, others are zero.
 the `slwid` register. WID value used in VU-mode. `Ceil(Log~2~NWorlds)`
 LSBs are used, others are zero. In HS-mode the `vslwid` register can
 be programmed to set the effective WID of VU mode. In VS-mode accesses to
-`slwid` target the `vslwid` contents and `vslwid` is not accessible. 
+`slwid` target the `vslwid` contents, and `vslwid` is not accessible. 
 |===
 
 All RISC-V Worlds extensions support a maximum of `XLEN` worlds.
@@ -377,8 +377,8 @@ If a WID is written to `hlwid` that is not delegated to HS-mode, then
 the first attempt to fetch an instruction by effective VS-mode (or effective VU-mode if VS delegation
 is disabled) will take a precise exception indicating the software-check cause. The software-check
 exception caused by Shlwid has higher priority than any access-fault exception
-(See <<exception-priority>> of Privileged Specification) and leads to a trap being raised to M-mode
-with trap value "illegal world fault (code=4)".
+(See <<exception-priority>> of Privileged Specification) and leads to a trap being raised with trap
+value "illegal world fault (code=4)".
 
 
 
@@ -433,12 +433,12 @@ precise exception indicating the software-check cause and "illegal world fault (
 trap value. The software-check exception has higher priority than any access-fault exception
 (See <<exception-priority>> of Privileged Specification).
 
-If `mwiddeleg` is zero the Shlwid and Shwiddeleg (and Sswid) extensions are disabled,
+If the Sswid extension is disabled, the Shwiddeleg extensions is also disabled,
 in which case any accesses to the `hlwid`, `hwiddeleg`, `slwid` or `vslwid` CSR raise an
-illegal instruction exception. Otherwise, if `mwiddeleg` is non-zero and `hwiddeleg` is zero,
+illegal instruction exception. Otherwise, if Sswid is enabled and `hwiddeleg` is zero,
 the `vslwid` CSR is disabled and any accesses to the `vslwid` CSR raise an illegal
-instruction exception. If `mwiddeleg` and `hwiddeleg` are non-zero, the Shlwid and
-Shwiddeleg (and Sswid) are enabled.
+instruction exception. If Sswid is enabled and `hwiddeleg` is non-zero, the Shlwid and
+Shwiddeleg extensions are enabled.
 
 The `hwiddeleg` and `vslwid` values are unspecified after enabling or re-enabling.
 It is recommended to explicitly set the values of `hwiddeleg` and `vslwid` directly
